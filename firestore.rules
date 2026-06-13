@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud_firestore {
+  match /databases/{database}/documents {
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints for Entities to Prevent Update-Gaps ---
+    function isValidUserProfile(data) {
+      return data.userId != null && data.userId is string && data.userId.size() <= 128
+        && data.email != null && data.email is string && data.email.size() <= 256
+        && data.experienceMode != null && (data.experienceMode == 'BEGINNER' || data.experienceMode == 'PRO');
+    }
+
+    function isValidAccountLink(data) {
+      return data.id != null && data.id is string && data.id.size() <= 128
+        && data.userId != null && data.userId is string && data.userId.size() <= 128
+        && data.broker != null && (data.broker == 'deriv' || data.broker == 'mt5')
+        && data.loginid != null && data.loginid is string && data.loginid.size() <= 128
+        && data.balance != null && (data.balance is int || data.balance is float)
+        && data.currency != null && data.currency is string && data.currency.size() <= 16;
+    }
+
+    function isValidTradeJournal(data) {
+      return data.id != null && data.id is string && data.id.size() <= 128
+        && data.userId != null && data.userId is string && data.userId.size() <= 128
+        && data.symbol != null && data.symbol is string && data.symbol.size() <= 64
+        && data.action != null && (data.action == 'BUY' || data.action == 'SELL')
+        && data.stake != null && (data.stake is int || data.stake is float)
+        && data.outcome != null && (data.outcome == 'WON' || data.outcome == 'LOST' || data.outcome == 'PENDING')
+        && data.timestamp != null && data.timestamp is string && data.timestamp.size() <= 64
+        && data.source != null && (data.source == 'deriv' || data.source == 'mt5' || data.source == 'manual');
+    }
+
+    function isValidRiskSetting(data) {
+      return data.id != null && data.id is string && data.id.size() <= 128
+        && data.userId != null && data.userId is string && data.userId.size() <= 128
+        && data.maxRiskPerTrade != null && (data.maxRiskPerTrade is int || data.maxRiskPerTrade is float)
+        && data.dailyLossLimit != null && (data.dailyLossLimit is int || data.dailyLossLimit is float)
+        && data.maxConsecutiveLosses != null && (data.maxConsecutiveLosses is int || data.maxConsecutiveLosses is float);
+    }
+
+    function isValidAiMemory(data) {
+      return data.id != null && data.id is string && data.id.size() <= 128
+        && data.userId != null && data.userId is string && data.userId.size() <= 128;
+    }
+
+    function isValidNotificationSetting(data) {
+      return data.id != null && data.id is string && data.id.size() <= 128
+        && data.userId != null && data.userId is string && data.userId.size() <= 128;
+    }
+
+    // --- 1. Root Global Safety Net - Default Deny ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- 2. Specific Paths Hardened match Blocks ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(incoming()) && incoming().userId == userId;
+      allow update: if isOwner(userId) && isValidUserProfile(incoming()) && incoming().userId == userId 
+                    && incoming().userId == existing().userId;
+      allow delete: if isOwner(userId);
+
+      // Accounts sub-collection
+      match /accounts/{accountId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(accountId) && isValidAccountLink(incoming())
+                      && incoming().userId == userId && incoming().id == accountId;
+        allow update: if isOwner(userId) && isValidId(accountId) && isValidAccountLink(incoming())
+                      && incoming().userId == userId && incoming().id == accountId
+                      && incoming().userId == existing().userId && incoming().id == existing().id;
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      // Trades sub-collection
+      match /trades/{tradeId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(tradeId) && isValidTradeJournal(incoming())
+                      && incoming().userId == userId && incoming().id == tradeId;
+        allow update: if isOwner(userId) && isValidId(tradeId) && isValidTradeJournal(incoming())
+                      && incoming().userId == userId && incoming().id == tradeId
+                      && incoming().userId == existing().userId && incoming().id == existing().id;
+        allow delete: if isOwner(userId) && isValidId(tradeId);
+      }
+
+      // RiskSettings Singleton profile
+      match /riskSettings/current {
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidRiskSetting(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidRiskSetting(incoming()) && incoming().userId == userId
+                      && incoming().userId == existing().userId;
+        allow delete: if isOwner(userId);
+      }
+
+      // AiMemory Singleton profile
+      match /aiMemory/current {
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidAiMemory(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidAiMemory(incoming()) && incoming().userId == userId
+                      && incoming().userId == existing().userId;
+        allow delete: if isOwner(userId);
+      }
+
+      // NotificationSettings Singleton profile
+      match /notificationSettings/current {
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidNotificationSetting(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidNotificationSetting(incoming()) && incoming().userId == userId
+                      && incoming().userId == existing().userId;
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

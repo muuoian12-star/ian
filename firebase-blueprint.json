@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User preferences and general metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Unique user ID" },
+        "email": { "type": "string", "description": "User email address" },
+        "experienceMode": { "type": "string", "enum": ["BEGINNER", "PRO"], "description": "User focus mode alignment" },
+        "emailVerified": { "type": "boolean", "description": "User email registration verification status" },
+        "linkedAt": { "type": "string", "format": "date-time", "description": "Registration and boot date" }
+      },
+      "required": ["userId", "email", "experienceMode"]
+    },
+    "AccountLink": {
+      "title": "Account Link",
+      "description": "Linked Deriv or MetaTrader 5 broker profile details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "broker": { "type": "string", "enum": ["deriv", "mt5"] },
+        "name": { "type": "string" },
+        "loginid": { "type": "string" },
+        "token": { "type": "string", "description": "Secure connection credential" },
+        "server": { "type": "string", "description": "Broker connection server (for MT5)" },
+        "balance": { "type": "number" },
+        "equity": { "type": "number" },
+        "margin": { "type": "number" },
+        "currency": { "type": "string" },
+        "isVirtual": { "type": "boolean" },
+        "syncedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "broker", "loginid", "balance", "currency"]
+    },
+    "TradeJournal": {
+      "title": "Trade Journal",
+      "description": "Record of a closed or open trade with strict grading and behavioral assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "action": { "type": "string", "enum": ["BUY", "SELL"] },
+        "stake": { "type": "number" },
+        "pnl": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["WON", "LOST", "PENDING"] },
+        "profitPercent": { "type": "number" },
+        "emotionalState": { "type": "string" },
+        "reasoning": { "type": "string" },
+        "coachReview": { "type": "string" },
+        "tradeGrade": { "type": "string", "description": "Review grade from AI: A, B, C, D, F" },
+        "mistakesMade": { "type": "string", "description": "Mistakes identified by AI" },
+        "improvementPlan": { "type": "string", "description": "Actionable guidelines by AI" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "enum": ["deriv", "mt5", "manual"] }
+      },
+      "required": ["id", "userId", "symbol", "action", "stake", "outcome", "timestamp", "source"]
+    },
+    "RiskSetting": {
+      "title": "Risk Settings",
+      "description": "Active risk exposure configuration and real-time capital protection telemetry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "maxRiskPerTrade": { "type": "number" },
+        "dailyLossLimit": { "type": "number" },
+        "maxConsecutiveLosses": { "type": "number" },
+        "consecutiveLossesToday": { "type": "number" },
+        "dailyLossToday": { "type": "number" },
+        "emergencyStopActive": { "type": "boolean" },
+        "healthScore": { "type": "number" },
+        "drawdownPercentage": { "type": "number" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "maxRiskPerTrade", "dailyLossLimit", "maxConsecutiveLosses"]
+    },
+    "AiMemory": {
+      "title": "AI Memory",
+      "description": "Continuous personalized behavioral profile for bias mitigation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "favoriteMarkets": { "type": "string" },
+        "bestTradingHours": { "type": "string" },
+        "winRate": { "type": "number" },
+        "consecutiveLosses": { "type": "number" },
+        "consecutiveWins": { "type": "number" },
+        "riskTolerance": { "type": "string" },
+        "strengths": { "type": "string" },
+        "weaknesses": { "type": "string" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId"]
+    },
+    "NotificationSetting": {
+      "title": "Notification Preference",
+      "description": "Telegram, email, and push destinations for capital alerts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "telegramEnabled": { "type": "boolean" },
+        "telegramChatId": { "type": "string" },
+        "emailEnabled": { "type": "boolean" },
+        "emailAddress": { "type": "string" },
+        "pushEnabled": { "type": "boolean" },
+        "lastAlertedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Primary user configuration record."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": "AccountLink",
+      "description": "Collection of Broker authentication tokens and synced metrics."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": "TradeJournal",
+      "description": "Detailed journal log for trades with comprehensive grading specifications."
+    },
+    "/users/{userId}/riskSettings/current": {
+      "schema": "RiskSetting",
+      "description": "Active user Risk Guardian thresholds."
+    },
+    "/users/{userId}/aiMemory/current": {
+      "schema": "AiMemory",
+      "description": "Accumulated profile data mapping mistakes, win rates, and emotional triggers."
+    },
+    "/users/{userId}/notificationSettings/current": {
+      "schema": "NotificationSetting",
+      "description": "User alerts destination config endpoints."
+    }
+  }
+}

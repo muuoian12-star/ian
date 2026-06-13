@@ -1,0 +1,6 @@
+{
+  "name": "Deriv Smart Analyzer",
+  "description": "An interactive real-time market analyzer for Deriv traders featuring live charts for Synthetic Indices/Forex, real account linking (Demo & Real balances), indicator scanners, custom trade simulators, and server-side Gemini AI trend analysis to help prevent losing trades.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
